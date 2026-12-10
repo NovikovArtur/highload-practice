@@ -1,0 +1,201 @@
+openapi: 3.0.3
+info:
+  title: provider
+  version: 1.0.0
+  description: Проектный контракт внешнего провайдера, не API конкретного банка. Идемпотентность
+    по operation_id без истечения на срок хранения операции; повтор возвращает ту
+    же сессию. Финальный результат доставляется callback по payment-service API, подписан
+    HMAC. После регионального отказа сверка выполняется оператором по выгрузке провайдера;
+    автоматический API сверки вне базовых сценариев.
+security:
+- bearerAuth: []
+paths:
+  /operations:
+    post:
+      operationId: submitOperation
+      x-scenarios:
+      - S1
+      - S4
+      - S5
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+        '400':
+          description: Неверный формат
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Нет корректной подписи или токена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Чужой merchant_id или недостаточно прав
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Операция не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Ключ с другим телом, конфликт состояния или недостаточно средств
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Лимит, Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Минимальная пауза до новой попытки, секунды
+              schema:
+                type: integer
+                minimum: 1
+        '503':
+          description: Временно недоступно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Дедлайн истёк, результат может быть неизвестен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitOperation'
+      description: Idempotency-Key равен operation_id. Ответ id равен operation_id.
+        Для payment при успешном приёме checkout_url непустой. При повторе тела под
+        тем же ключом возвращается та же операция, при другом теле — 409. Финальный
+        финансовый результат принимается только через подписанный callback.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+          format: uuid
+      required:
+      - code
+      - message
+      - request_id
+    Operation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - payment
+          - refund
+          - payout
+        status:
+          type: string
+          enum:
+          - pending
+          - succeeded
+          - failed
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+          description: Сумма в минимальных единицах RUB, без float
+        currency:
+          type: string
+          enum:
+          - RUB
+        checkout_url:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 2048
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - kind
+      - status
+      - amount
+      - currency
+      - checkout_url
+      - created_at
+    SubmitOperation:
+      type: object
+      additionalProperties: false
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        merchant_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - payment
+          - refund
+          - payout
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+          description: Сумма в минимальных единицах RUB, без float
+        currency:
+          type: string
+          enum:
+          - RUB
+        payment_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - operation_id
+      - merchant_id
+      - kind
+      - amount
+      - currency
+      - payment_id
