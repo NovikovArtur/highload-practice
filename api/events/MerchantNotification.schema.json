@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://payment.example/schemas/MerchantNotification",
+  "title": "MerchantNotification",
+  "$comment": "Scenarios: S2. PostgreSQL outbox queue; task id is deduplication key.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "merchant"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed"
+          ]
+        },
+        "amount": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 1000000000000,
+          "description": "Сумма в минимальных единицах RUB, без float"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "RUB"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "operation_id",
+        "status",
+        "amount",
+        "currency"
+      ]
+    }
+  },
+  "required": [
+    "task_id",
+    "type",
+    "payload"
+  ]
+}
