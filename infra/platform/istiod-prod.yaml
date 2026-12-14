@@ -1,0 +1,12 @@
+pilot:
+  autoscaleEnabled: false
+  replicaCount: 3
+  resources:
+    requests: {cpu: 300m, memory: 320Mi}
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels: {app: istiod}

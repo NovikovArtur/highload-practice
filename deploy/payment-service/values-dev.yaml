@@ -1,0 +1,8 @@
+replicas: 1
+spread: false
+pdb: false
+host: payments.dev.example.com
+hpa:
+  enabled: false
+  maximum: 15
+  target: 70

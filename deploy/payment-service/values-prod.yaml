@@ -1,0 +1,8 @@
+replicas: 12
+spread: true
+pdb: true
+host: payments.prod.example.com
+hpa:
+  enabled: true
+  maximum: 15
+  target: 70

@@ -6,3 +6,4 @@
 - [Архитектура, контракты, нагрузка и SLO](docs/2-architecture.md)
 - [HTTP API](api/payment-service.openapi.yaml)
 - [PostgreSQL: схема и запросы](db/postgres.sql)
+- [Развёртывание и расчёт ресурсов](docs/3-platform.md)
