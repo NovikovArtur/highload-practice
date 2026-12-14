@@ -1,0 +1,10 @@
+project        = "novikov-payments-prod"
+env            = "prod"
+region         = "europe-west1"
+dr_region      = "europe-west4"
+nodes_per_zone = 1
+zones          = ["europe-west1-b", "europe-west1-c", "europe-west1-d"]
+node_type      = "n2-standard-16"
+node_disk_gb   = 100
+db_tier        = "db-custom-8-32768"
+db_disk_gb     = 2048
