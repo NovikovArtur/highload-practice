@@ -1,0 +1,3 @@
+replicas: 6
+spread: true
+pdb: true

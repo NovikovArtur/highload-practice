@@ -1,0 +1,51 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+title Платёжная система. Prod при минимуме HPA
+Person(client, "Покупатель или продавец")
+System_Ext(provider, "Платёжный провайдер")
+System_Ext(merchant, "Сервер продавца")
+Deployment_Node(main, "Бельгия, europe-west1", "Google Cloud") {
+  Container(lb, "Внешний балансировщик", "Managed Network Load Balancer", "Публичный адрес")
+  Deployment_Node(cluster, "payments-prod", "Managed GKE") {
+    Deployment_Node(zone, "Зоны b, c, d. Показана одна из трёх", "Один n2-standard-16 в каждой") {
+      Container(gw, "Входной шлюз", "Istio, Envoy", "Одна реплика на зону")
+      Container(control, "istiod", "Istio", "Одна реплика на зону")
+      Container(api, "payment-service", "Go и Istio", "От 4 до 5 реплик на зону")
+      Container(worker, "payment-worker", "Go и Istio", "Две реплики на зону")
+    }
+    Deployment_Node(obs, "Одна из зон кластера", "monitoring") {
+      Container(prom, "Prometheus и Operator", "Kubernetes", "Один экземпляр Prometheus")
+      ContainerDb(pd, "Метрики", "Regional PD", "100 ГиБ")
+    }
+  }
+  Deployment_Node(sql, "Managed Cloud SQL", "PostgreSQL 16") {
+    Deployment_Node(b, "Зона b", "Основной узел") {
+      ContainerDb(db, "payments", "PostgreSQL", "Операции, баланс, проводки и очередь outbox")
+    }
+    Deployment_Node(c, "Зона c", "Резерв") {
+      ContainerDb(ha, "Резервный узел", "PostgreSQL", "Автоматическое переключение")
+    }
+    Deployment_Node(d, "Зона d", "Реплика") {
+      ContainerDb(rep, "Копия базы", "PostgreSQL", "Без клиентских чтений")
+    }
+  }
+  Container(nat, "Cloud NAT", "Managed", "Исходящие соединения")
+}
+Deployment_Node(dr, "Нидерланды, europe-west4-b", "Google Cloud") {
+  ContainerDb(copy, "Реплика для восстановления", "Managed Cloud SQL", "PostgreSQL 16")
+}
+Rel(client, lb, "Запросы", "HTTPS")
+Rel(provider, lb, "Подтверждения", "HTTPS")
+Rel(lb, gw, "Вход", "TCP 443")
+Rel(gw, api, "Вызовы API", "HTTP в mesh")
+Rel(control, gw, "Настройки", "xDS")
+Rel(api, db, "Транзакции", "SQL, TLS")
+Rel(worker, db, "Чтение и завершение заданий outbox", "SQL, TLS")
+Rel(worker, nat, "Доставка", "HTTPS")
+Rel(nat, provider, "Команды", "HTTPS")
+Rel(nat, merchant, "Уведомления", "HTTPS")
+Rel(db, ha, "Синхронная запись")
+Rel(db, rep, "Асинхронная репликация")
+Rel(db, copy, "Асинхронная репликация")
+Rel(prom, pd, "Хранение метрик")
+@enduml
