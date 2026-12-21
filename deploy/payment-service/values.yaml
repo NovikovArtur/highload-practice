@@ -10,3 +10,26 @@ hpa:
   enabled: false
   maximum: 15
   target: 70
+
+# CONTRACTS и BUDGET, связи 3a–3e. Один запрос на операцию.
+routes:
+  - name: create-payment
+    method: POST
+    uri: {exact: /v1/payments}
+    timeout: 1000ms
+  - name: apply-provider-event
+    method: POST
+    uri: {exact: /v1/provider-events}
+    timeout: 800ms
+  - name: get-operation
+    method: GET
+    uri: {regex: '^/v1/operations/[^/]+$'}
+    timeout: 350ms
+  - name: create-refund
+    method: POST
+    uri: {exact: /v1/refunds}
+    timeout: 1250ms
+  - name: create-payout
+    method: POST
+    uri: {exact: /v1/payouts}
+    timeout: 1750ms

@@ -7,3 +7,4 @@
 - [HTTP API](api/payment-service.openapi.yaml)
 - [PostgreSQL: схема и запросы](db/postgres.sql)
 - [Развёртывание и расчёт ресурсов](docs/3-platform.md)
+- [Управление трафиком, доставка и наблюдаемость](docs/4-operations.md)

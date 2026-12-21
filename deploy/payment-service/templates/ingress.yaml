@@ -17,10 +17,15 @@ spec:
   hosts: [{{ .Values.host | quote }}]
   gateways: [{{ .Release.Name }}]
   http:
-    - match:
-        - uri: {prefix: /v1/}
+    {{- range .Values.routes }}
+    - name: {{ .name }}
+      match:
+        - method: {exact: {{ .method }}}
+          uri: {{ .uri | toJson }}
+      timeout: {{ .timeout }}
       retries: {attempts: 0}
       route:
         - destination:
-            host: {{ .Release.Name }}.{{ .Release.Namespace }}.svc.cluster.local
+            host: {{ $.Release.Name }}.{{ $.Release.Namespace }}.svc.cluster.local
             port: {number: 80}
+    {{- end }}

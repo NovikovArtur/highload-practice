@@ -20,6 +20,11 @@ prometheus:
   enabled: true
   prometheusSpec:
     replicas: 1
+    alertingEndpoints:
+      - namespace: monitoring
+        name: alertmanager
+        port: web
+        apiVersion: v2
     retention: 7d
     resources:
       requests: {cpu: 350m, memory: 768Mi}

@@ -1,6 +1,8 @@
 replicaCount: 1
 autoscaling:
   enabled: false
+podAnnotations:
+  prometheus.io/scrape: "false"
 labels:
   istio: ingressgateway
 service:

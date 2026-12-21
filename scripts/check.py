@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 
-class ManifestLoader(yaml.SafeLoader):
+class ManifestLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
     """В схемах Prometheus знак равенства встречается как строка без кавычек."""
 
 
@@ -58,6 +58,17 @@ def check_charts(env, folder):
     assert {"Prometheus", "ServiceMonitor", "PodMonitor", "PrometheusRule"} <= names
     assert any("operator" in d["metadata"]["name"] for d in resources("monitoring", "Deployment"))
     prom, = resources("monitoring", "Prometheus")
+    spec = prom["spec"]
+    assert spec["retention"] == ("32d" if env == "prod" else "7d")
+    for kind in ("podMonitor", "rule"):
+        assert spec[kind + "Selector"]["matchLabels"] == {"release": "monitoring"}
+        assert spec[kind + "NamespaceSelector"] == {}
+    assert spec["alerting"]["alertmanagers"][0]["name"] == "alertmanager"
+    gateway, = resources("gateway", "Deployment")
+    pod = gateway["spec"]["template"]
+    assert pod["metadata"]["labels"]["istio"] == "ingressgateway"
+    assert any(p["name"] == "http-envoy-prom" and p["containerPort"] == 15090
+               for p in pod["spec"]["containers"][0]["ports"])
     claim = prom["spec"]["storage"]["volumeClaimTemplate"]["spec"]
     assert claim["resources"]["requests"]["storage"] == ("100Gi" if env == "prod" else "10Gi")
     print(env, "OK")

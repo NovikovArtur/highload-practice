@@ -4,3 +4,5 @@
 crash.log
 
 __pycache__/
+
+/.tools/

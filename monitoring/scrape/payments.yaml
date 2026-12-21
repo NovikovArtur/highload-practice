@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: payments
+  namespace: monitoring
+  labels: {release: monitoring}
+spec:
+  namespaceSelector:
+    matchNames: [payments]
+  selector:
+    matchExpressions:
+      - {key: app, operator: In, values: [payment-service, payment-worker]}
+  podMetricsEndpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 15s
+    - port: http-envoy-prom
+      path: /stats/prometheus
+      interval: 15s

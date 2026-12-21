@@ -16,6 +16,7 @@ spec:
         app: {{ .Release.Name }}
         sidecar.istio.io/inject: "true"
       annotations:
+        prometheus.istio.io/merge-metrics: "false"
         sidecar.istio.io/nativeSidecar: "true"
         proxy.istio.io/config: '{"holdApplicationUntilProxyStarts":true,"terminationDrainDuration":"10s"}'
         sidecar.istio.io/proxyCPU: "100m"
@@ -38,7 +39,9 @@ spec:
           image: {{ .Values.image | quote }}
           ports:
             - {name: http, containerPort: 8080}
+            - {name: http-metrics, containerPort: 9090}
           env:
+            - {name: METRICS_ADDR, value: ":9090"}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: {name: payments-db, key: url}
