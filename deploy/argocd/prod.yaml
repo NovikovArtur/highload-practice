@@ -1,0 +1,119 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/NovikovArtur/highload-practice.git
+  destinations:
+    - server: https://payments-prod.example.com
+      namespace: payments
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: "", kind: Service}
+    - {group: security.istio.io, kind: PeerAuthentication}
+    - {group: networking.istio.io, kind: Gateway}
+    - {group: networking.istio.io, kind: VirtualService}
+    - {group: networking.istio.io, kind: DestinationRule}
+    - {group: autoscaling, kind: HorizontalPodAutoscaler}
+    - {group: policy, kind: PodDisruptionBudget}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-prod
+  namespace: argocd
+spec:
+  project: payments-prod
+  destination:
+    server: https://payments-prod.example.com
+    namespace: payments
+  sources:
+    - repoURL: https://github.com/NovikovArtur/highload-practice.git
+      targetRevision: main
+      path: deploy/payment-service
+      helm:
+        releaseName: payment-service
+        valueFiles: [values-prod.yaml]
+    - repoURL: https://github.com/NovikovArtur/highload-practice.git
+      targetRevision: main
+      path: deploy/payment-worker
+      helm:
+        releaseName: payment-worker
+        valueFiles: [values-prod.yaml]
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: payment-service
+      namespace: payments
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments-monitoring-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/NovikovArtur/highload-practice.git
+  destinations:
+    - server: https://payments-prod.example.com
+      namespace: monitoring
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: monitoring.coreos.com, kind: PodMonitor}
+    - {group: monitoring.coreos.com, kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-monitoring-prod
+  namespace: argocd
+spec:
+  project: payments-monitoring-prod
+  destination:
+    server: https://payments-prod.example.com
+    namespace: monitoring
+  source:
+    repoURL: https://github.com/NovikovArtur/highload-practice.git
+    targetRevision: main
+    path: monitoring
+    directory:
+      recurse: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments-telemetry-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/NovikovArtur/highload-practice.git
+  destinations:
+    - server: https://payments-prod.example.com
+      namespace: istio-ingress
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: telemetry.istio.io, kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-telemetry-prod
+  namespace: argocd
+spec:
+  project: payments-telemetry-prod
+  destination:
+    server: https://payments-prod.example.com
+    namespace: istio-ingress
+  source:
+    repoURL: https://github.com/NovikovArtur/highload-practice.git
+    targetRevision: main
+    path: deploy/telemetry
+    directory:
+      recurse: true

@@ -1,0 +1,95 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: payments-s3
+  namespace: monitoring
+  labels: {release: monitoring}
+spec:
+  groups:
+    - name: payments.s3.slo
+      interval: 1h
+      rules:
+        - record: payments_s3:unavailable_ratio:rate30d
+          expr: |
+            (sum(rate(istio_requests_total{
+              metrics_origin="payments-gateway", scenario="S3", response_code=~"0|408|429|5.."
+            }[30d])) or vector(0))
+            /
+            sum(rate(istio_requests_total{
+              metrics_origin="payments-gateway", scenario="S3", response_code!~"400|401|403|422"
+            }[30d]))
+        - record: payments_s3:slow_ratio:rate30d
+          expr: |
+            1 -
+            (sum(rate(istio_request_duration_milliseconds_bucket{
+              metrics_origin="payments-gateway", scenario="S3", le=~"500([.]0)?",
+              response_code!~"0|400|401|403|408|422|504"
+            }[30d])) or vector(0))
+            /
+            sum(rate(istio_request_duration_milliseconds_bucket{
+              metrics_origin="payments-gateway", scenario="S3", le="+Inf",
+              response_code!~"400|401|403|422"
+            }[30d]))
+    - name: payments.s3.burn
+      interval: 30s
+      rules:
+        - record: payments_s3:unavailable_ratio:rate1h
+          expr: |
+            (sum(rate(istio_requests_total{
+              metrics_origin="payments-gateway", scenario="S3", response_code=~"0|408|429|5.."
+            }[1h])) or vector(0))
+            /
+            sum(rate(istio_requests_total{
+              metrics_origin="payments-gateway", scenario="S3", response_code!~"400|401|403|422"
+            }[1h]))
+        - record: payments_s3:slow_ratio:rate1h
+          expr: |
+            1 -
+            (sum(rate(istio_request_duration_milliseconds_bucket{
+              metrics_origin="payments-gateway", scenario="S3", le=~"500([.]0)?",
+              response_code!~"0|400|401|403|408|422|504"
+            }[1h])) or vector(0))
+            /
+            sum(rate(istio_request_duration_milliseconds_bucket{
+              metrics_origin="payments-gateway", scenario="S3", le="+Inf",
+              response_code!~"400|401|403|422"
+            }[1h]))
+        - record: payments_s3:unavailable_ratio:rate5m
+          expr: |
+            (sum(rate(istio_requests_total{
+              metrics_origin="payments-gateway", scenario="S3", response_code=~"0|408|429|5.."
+            }[5m])) or vector(0))
+            /
+            sum(rate(istio_requests_total{
+              metrics_origin="payments-gateway", scenario="S3", response_code!~"400|401|403|422"
+            }[5m]))
+        - record: payments_s3:slow_ratio:rate5m
+          expr: |
+            1 -
+            (sum(rate(istio_request_duration_milliseconds_bucket{
+              metrics_origin="payments-gateway", scenario="S3", le=~"500([.]0)?",
+              response_code!~"0|400|401|403|408|422|504"
+            }[5m])) or vector(0))
+            /
+            sum(rate(istio_request_duration_milliseconds_bucket{
+              metrics_origin="payments-gateway", scenario="S3", le="+Inf",
+              response_code!~"400|401|403|422"
+            }[5m]))
+        - alert: PaymentsS3AvailabilityFastBurn
+          expr: |
+            payments_s3:unavailable_ratio:rate1h > 14.4 * 0.0005
+            and
+            payments_s3:unavailable_ratio:rate5m > 14.4 * 0.0005
+          labels: {severity: page, scenario: S3}
+          annotations:
+            summary: "S3. Проверка статуса — быстро расходуется бюджет доступности"
+            description: "Доля ошибок выше 0,72% за час и за 5 минут. Проверьте 5xx, 429 и таймауты шлюза."
+        - alert: PaymentsS3LatencyFastBurn
+          expr: |
+            payments_s3:slow_ratio:rate1h > 14.4 * 0.01
+            and
+            payments_s3:slow_ratio:rate5m > 14.4 * 0.01
+          labels: {severity: page, scenario: S3}
+          annotations:
+            summary: "S3. Проверка статуса — быстро расходуется бюджет задержки p99"
+            description: "Более 14,4% запросов медленнее 500 мс или завершились по таймауту за час и за 5 минут."

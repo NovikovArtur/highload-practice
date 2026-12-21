@@ -1,0 +1,10 @@
+project        = "novikov-payments-dev"
+env            = "dev"
+region         = "europe-west1"
+dr_region      = "europe-west4"
+nodes_per_zone = 1
+zones          = ["europe-west1-b"]
+node_type      = "e2-custom-4-6144"
+node_disk_gb   = 50
+db_tier        = "db-f1-micro"
+db_disk_gb     = 10

@@ -1,0 +1,7 @@
+image: registry.example.com/payments/payment-worker:1.0.0
+resources:
+  requests: {cpu: 500m, memory: 1Gi}
+  limits: {cpu: "1", memory: 2Gi}
+replicas: 1
+spread: false
+pdb: false

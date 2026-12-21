@@ -1,0 +1,17 @@
+replicaCount: 1
+autoscaling:
+  enabled: false
+podAnnotations:
+  prometheus.io/scrape: "false"
+labels:
+  istio: ingressgateway
+service:
+  type: LoadBalancer
+  annotations:
+    cloud.google.com/l4-rbs: "enabled"
+    networking.gke.io/load-balancer-ip-addresses: payments-dev-ingress
+  ports:
+    - {name: https, port: 443, targetPort: 443, protocol: TCP}
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "2", memory: 1Gi}

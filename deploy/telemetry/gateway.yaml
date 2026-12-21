@@ -1,0 +1,22 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: payments-scenario
+  namespace: istio-ingress
+spec:
+  selector:
+    matchLabels: {istio: ingressgateway}
+  metrics:
+    - providers:
+        - name: prometheus
+      overrides:
+        - match: {metric: REQUEST_COUNT}
+          tagOverrides:
+            scenario:
+              value: >-
+                request.method == 'GET' && request.url_path.matches('^/v1/operations/[^/]+$') ? 'S3' : 'other'
+        - match: {metric: REQUEST_DURATION}
+          tagOverrides:
+            scenario:
+              value: >-
+                request.method == 'GET' && request.url_path.matches('^/v1/operations/[^/]+$') ? 'S3' : 'other'

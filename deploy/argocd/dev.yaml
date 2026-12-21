@@ -1,0 +1,120 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/NovikovArtur/highload-practice.git
+  destinations:
+    - server: https://payments-dev.example.com
+      namespace: payments
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: "", kind: Service}
+    - {group: security.istio.io, kind: PeerAuthentication}
+    - {group: networking.istio.io, kind: Gateway}
+    - {group: networking.istio.io, kind: VirtualService}
+    - {group: networking.istio.io, kind: DestinationRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-dev
+  namespace: argocd
+spec:
+  project: payments-dev
+  destination:
+    server: https://payments-dev.example.com
+    namespace: payments
+  sources:
+    - repoURL: https://github.com/NovikovArtur/highload-practice.git
+      targetRevision: main
+      path: deploy/payment-service
+      helm:
+        releaseName: payment-service
+        valueFiles: [values-dev.yaml]
+    - repoURL: https://github.com/NovikovArtur/highload-practice.git
+      targetRevision: main
+      path: deploy/payment-worker
+      helm:
+        releaseName: payment-worker
+        valueFiles: [values-dev.yaml]
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments-monitoring-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/NovikovArtur/highload-practice.git
+  destinations:
+    - server: https://payments-dev.example.com
+      namespace: monitoring
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: monitoring.coreos.com, kind: PodMonitor}
+    - {group: monitoring.coreos.com, kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-monitoring-dev
+  namespace: argocd
+spec:
+  project: payments-monitoring-dev
+  destination:
+    server: https://payments-dev.example.com
+    namespace: monitoring
+  source:
+    repoURL: https://github.com/NovikovArtur/highload-practice.git
+    targetRevision: main
+    path: monitoring
+    directory:
+      recurse: true
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments-telemetry-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/NovikovArtur/highload-practice.git
+  destinations:
+    - server: https://payments-dev.example.com
+      namespace: istio-ingress
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: telemetry.istio.io, kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-telemetry-dev
+  namespace: argocd
+spec:
+  project: payments-telemetry-dev
+  destination:
+    server: https://payments-dev.example.com
+    namespace: istio-ingress
+  source:
+    repoURL: https://github.com/NovikovArtur/highload-practice.git
+    targetRevision: main
+    path: deploy/telemetry
+    directory:
+      recurse: true
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

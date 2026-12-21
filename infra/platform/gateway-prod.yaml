@@ -1,0 +1,24 @@
+replicaCount: 3
+autoscaling:
+  enabled: false
+podAnnotations:
+  prometheus.io/scrape: "false"
+labels:
+  istio: ingressgateway
+service:
+  type: LoadBalancer
+  annotations:
+    cloud.google.com/l4-rbs: "enabled"
+    networking.gke.io/load-balancer-ip-addresses: payments-prod-ingress
+  ports:
+    - {name: https, port: 443, targetPort: 443, protocol: TCP}
+resources:
+  requests: {cpu: 300m, memory: 320Mi}
+  limits: {cpu: "2", memory: 1Gi}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor
+    labelSelector:
+      matchLabels: {istio: ingressgateway}

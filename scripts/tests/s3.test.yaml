@@ -1,0 +1,77 @@
+rule_files:
+  - payments-s3.yaml
+evaluation_interval: 30s
+tests:
+  - name: S3 — 1% ошибок и 15% медленных, включая быстрый ответ 504
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="200"}'
+        values: '0+198x60'
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="504"}'
+        values: '0+1x60'
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="429"}'
+        values: '0+1x60'
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="401"}'
+        values: '0+500x60'
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="other",response_code="500"}'
+        values: '0+100x60'
+      - series: 'istio_requests_total{metrics_origin="sidecar",scenario="S3",response_code="200"}'
+        values: '0+100x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="200",le="+Inf"}'
+        values: '0+198x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="429",le="+Inf"}'
+        values: '0+1x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="429",le="500.0"}'
+        values: '0+1x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="200",le="500.0"}'
+        values: '0+169x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="504",le="+Inf"}'
+        values: '0+1x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="504",le="500.0"}'
+        values: '0+1x60'
+    promql_expr_test:
+      - expr: round(payments_s3:unavailable_ratio:rate30d * 100)
+        eval_time: 1h
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: round(payments_s3:slow_ratio:rate30d * 100)
+        eval_time: 1h
+        exp_samples: [{labels: '{}', value: 15}]
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 1h
+        exp_samples:
+          - labels: 'ALERTS{alertname="PaymentsS3AvailabilityFastBurn",alertstate="firing",scenario="S3",severity="page"}'
+            value: 1
+          - labels: 'ALERTS{alertname="PaymentsS3LatencyFastBurn",alertstate="firing",scenario="S3",severity="page"}'
+            value: 1
+  - name: S3 — сначала превышено только короткое окно, после восстановления только длинное
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="200"}'
+        values: '0+100x55 5598+98x59 11480+100x4'
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="503"}'
+        values: '0+0x55 2+2x59 120+0x4'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="200",le="+Inf"}'
+        values: '0+100x120'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="200",le="500"}'
+        values: '0+100x55 5580+80x59 10400+100x4'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 1h
+        exp_samples: []
+      - expr: count(ALERTS{alertstate="firing"})
+        eval_time: 115m
+        exp_samples: [{labels: '{}', value: 2}]
+      - expr: ALERTS
+        eval_time: 2h
+        exp_samples: []
+  - name: S3 — нет запросов
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{metrics_origin="payments-gateway",scenario="S3",response_code="200"}'
+        values: '0+0x60'
+      - series: 'istio_request_duration_milliseconds_bucket{metrics_origin="payments-gateway",scenario="S3",response_code="200",le="+Inf"}'
+        values: '0+0x60'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 1h
+        exp_samples: []

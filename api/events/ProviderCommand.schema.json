@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://payment.example/schemas/ProviderCommand",
+  "title": "ProviderCommand",
+  "$comment": "Scenarios: S1, S4, S5. PostgreSQL outbox queue; task id is deduplication key.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "provider"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "merchant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "payment",
+            "refund",
+            "payout"
+          ]
+        },
+        "amount": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 1000000000000,
+          "description": "Сумма в минимальных единицах RUB, без float"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "RUB"
+          ]
+        },
+        "payment_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "operation_id",
+        "merchant_id",
+        "kind",
+        "amount",
+        "currency",
+        "payment_id"
+      ]
+    }
+  },
+  "required": [
+    "task_id",
+    "type",
+    "payload"
+  ]
+}
